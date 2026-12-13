@@ -26,7 +26,7 @@ function recordingConfig(request: Request): Config | undefined {
 		if (!isDictationEngineId(engine) || !isDictationLanguage(language) || !isGroqDictationModel(groqModel)) return;
 		if (typeof customBaseUrl !== "string" || customBaseUrl.length > 2048 || normalizeBaseUrl(customBaseUrl) !== customBaseUrl) return;
 		if (typeof customModel !== "string" || customModel.length > 256 || customModel.trim() !== customModel) return;
-		return { engine, language, customBaseUrl, customModel, groqModel };
+		return { engine, language, customBaseUrl, customModel, groqModel, cleanup: raw.cleanup !== false };
 	} catch { return; }
 }
 

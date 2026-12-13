@@ -309,7 +309,9 @@ export function createProberTools(
 	// differently-typed literals makes the whole object's type a union —
 	// unusable as Record<string, AgentTool<any>> downstream).
 	const quizzing: Record<string, AgentTool<any>> =
-		mechanics === "free" ? { recall: probeExplainTool } : { probe: probeQuizTool };
+		mechanics === "mixed"
+			? { probe: probeQuizTool, recall: probeExplainTool }
+			: mechanics === "free" ? { recall: probeExplainTool } : { probe: probeQuizTool };
 	// healToolRecord (owner, 2026-10-09 — the whitehead generalization):
 	// the standard argument heal over the WHOLE registry — every tool,
 	// not just the one the latest wobble incident landed on.
@@ -418,7 +420,12 @@ export interface TeacherToolContext extends PlanToolContext {
  *  managed, NOT individually toggleable: quiz/explain never pass through
  *  filterEnabledTools (the 2026-09-19 wedge ruling stands — a quiz-less
  *  prober collapses its assessment flow). */
-export function quizMechanics(enabled?: EnabledTools): "choice" | "free" {
+export type QuizMechanics = "choice" | "free" | "mixed";
+
+/** `mixed: true` (AP fork 2026-12-12) arms both quizzing tools — the agent
+ *  picks multiple choice or free recall per question. It wins over `explain`. */
+export function quizMechanics(enabled?: EnabledTools): QuizMechanics {
+	if (enabled?.mixed === true) return "mixed";
 	return enabled?.explain === true ? "free" : "choice";
 }
 
@@ -426,7 +433,7 @@ export function quizMechanics(enabled?: EnabledTools): "choice" | "free" {
  *  quizzing tools (the derivation above is their only switch). */
 function withoutMechanics(enabled?: EnabledTools): EnabledTools | undefined {
 	if (!enabled) return undefined;
-	const { explain: _e, quiz: _q, ...rest } = enabled;
+	const { explain: _e, quiz: _q, mixed: _m, ...rest } = enabled;
 	return rest;
 }
 
@@ -441,7 +448,9 @@ export function createTeacherTools(
 	// Same widening as the prober's (see above) — the conditional spread of
 	// two differently-typed literals collapses into an unusable union type.
 	const quizzing: Record<string, AgentTool<any>> =
-		mechanics === "free" ? { explain: teachExplainToolFor(ctx) } : { quiz: teachQuizToolFor(ctx) };
+		mechanics === "mixed"
+			? { quiz: teachQuizToolFor(ctx), explain: teachExplainToolFor(ctx) }
+			: mechanics === "free" ? { explain: teachExplainToolFor(ctx) } : { quiz: teachQuizToolFor(ctx) };
 	// healToolRecord — same standard as the prober's registry (above).
 	return healToolRecord(
 		filterEnabledTools(

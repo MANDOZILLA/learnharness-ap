@@ -203,8 +203,8 @@ export function composeWorkerRequestConcurrency(
  *  free-recall (explain in, quiz out); anything else is multiple choice.
  *  `quiz` itself is never written (mechanics-managed — see quizMechanics
  *  in agent/tools.ts). Pure — exported for tests. */
-export function composeQuizMechanics(agent: AgentSettings | undefined, mechanics: "choice" | "free"): AgentSettings {
-	return { ...agent, tools: { ...agent?.tools, explain: mechanics === "free" } };
+export function composeQuizMechanics(agent: AgentSettings | undefined, mechanics: "choice" | "free" | "mixed"): AgentSettings {
+	return { ...agent, tools: { ...agent?.tools, explain: mechanics === "free", mixed: mechanics === "mixed" } };
 }
 
 /** Compose the prober graph-tools toggle (wave 7): its own key in the
@@ -807,7 +807,8 @@ export function AgentSection({
 				    quizzing tool BOTH agents carry (prober checks + teach checks).
 				    Persisted as agent.tools.explain; absent = Multiple choice. */}
 				{(() => {
-					const free = agent?.tools?.explain === true;
+					// "Agent picks" (AP fork 2026-12-12): agent.tools.mixed arms both tools.
+					const value = agent?.tools?.mixed === true ? "mixed" : agent?.tools?.explain === true ? "free" : "choice";
 					return (
 						<SettingsRow
 							label="Quizzing"
@@ -815,8 +816,8 @@ export function AgentSection({
 							testid="quiz-mechanics-row"
 						>
 							<SettingsSegmentedControl label="Quizzing mechanics" testidPrefix="quiz-mechanics"
-								options={[{ value: "choice", label: "Multiple choice" }, { value: "free", label: "Free recall" }]}
-								value={free ? "free" : "choice"} onChange={(next) => onSectionChange(composeQuizMechanics(agent, next))} />
+								options={[{ value: "mixed", label: "Agent picks" }, { value: "choice", label: "Multiple choice" }, { value: "free", label: "Free recall" }]}
+								value={value} onChange={(next) => onSectionChange(composeQuizMechanics(agent, next))} />
 						</SettingsRow>
 					);
 				})()}

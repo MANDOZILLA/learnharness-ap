@@ -967,6 +967,7 @@ export function Chat({
 	}, []);
 	useFieldCycle(cycleChatFields);
 	const recording = useDictation({
+		chatId,
 		// Ref-first (see textRef): the join is computed from the mirror so a
 		// send resuming after `await finish()` reads the dictated tail.
 		append: (t) => { if (!pluginOwnsDock) applyText(joinDictation(textRef.current, t)); },

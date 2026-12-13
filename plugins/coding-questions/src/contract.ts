@@ -7,10 +7,14 @@ export type CodingPayload = {
   language: string;
   starterCode?: string;
   tests: CodingTests;
+  /** Learner may press Run to execute the tests ungraded before submitting. Default true. */
+  allowRun?: boolean;
+  /** Learner may read the test code in a Tests tab. Default false. */
+  testsVisible?: boolean;
 };
 export type CodingQuestionPayload = CodingPayload & { modelSolution: string };
 
-const executionInstructions = "On submission the exact learner code is written to answer.txt in a fresh working directory, and tests.code is sent unchanged to the standard input of tests.program with tests.args. Choose arguments that read a program from stdin, such as python3 with ['-'], node with ['-'], or a shell with ['-s']; use the test code to load answer.txt, create any small driver files, compile if needed, and actually check the answer. Exit 0 only when the supplied tests pass; a nonzero exit means tests failed. Runtimes/compilers must already be installed; never install or download runtimes, compilers, or packages, or change machine configuration. Executables are resolved through the application's PATH or an explicit path. The run has a 30-second limit and captures at most 64 KiB each of stdout and stderr. Temporary files are removed afterward. Any language is permitted; highlighting depends on the bundled catalog. After submission, review the learner's exact code, separate thinking, and recorded test outcome. Tests passed/failed are observations, not proof of correctness.";
+const executionInstructions = "On submission the exact learner code is written to answer.txt in a fresh working directory, and tests.code is sent unchanged to the standard input of tests.program with tests.args. Choose arguments that read a program from stdin, such as python3 with ['-'], node with ['-'], or a shell with ['-s']; use the test code to load answer.txt, create any small driver files, compile if needed, and actually check the answer. Exit 0 only when the supplied tests pass; a nonzero exit means tests failed. Runtimes/compilers must already be installed; never install or download runtimes, compilers, or packages, or change machine configuration. Executables are resolved through the application's PATH or an explicit path. The run has a 30-second limit and captures at most 64 KiB each of stdout and stderr. Temporary files are removed afterward. Any language is permitted; highlighting depends on the bundled catalog. After submission, review the learner's exact code, separate thinking, and recorded test outcome. Tests passed/failed are observations, not proof of correctness. Optional allowRun (default true) lets the learner press Run to execute the same tests ungraded, as often as they like, before submitting; set allowRun:false for exam-style or prediction questions where running would give the answer away. Optional testsVisible (default false) shows the learner the test code in a read-only Tests tab; set it true when reading the tests helps them learn the specification. When tests are hidden, Run still shows pass/fail and the test program's output, so print a clear line for each check (for example 'PASS sum([1,2]) == 3' / 'FAIL ...') without dumping the expected solution. The graded result includes runsBeforeSubmit: how many times the learner pressed Run before submitting. It is context, not a penalty.";
 
 export const instructions = "When a teaching prediction or understanding check calls for writing or editing code, you may use coding_question. Specify the language, optionally supply starter code, and always supply tests:{program,args,code} and modelSolution. Write modelSolution as Markdown with the model code in a fenced code block and an optional explanation; author it with the question, not after seeing the learner's answer. It is preserved with the question and revealed only in the answered transcript, not executed or automatically checked. " + executionInstructions;
 
@@ -49,6 +53,14 @@ export const definition = {
         required: ["program", "args", "code"],
         additionalProperties: false,
       },
+      allowRun: {
+        type: "boolean",
+        description: "Optional, default true. Show a Run button that executes the tests ungraded before submission. Set false for exam-style questions.",
+      },
+      testsVisible: {
+        type: "boolean",
+        description: "Optional, default false. Show the learner the test code in a read-only Tests tab.",
+      },
     },
     required: ["language", "tests", "modelSolution"],
     additionalProperties: false,
@@ -74,6 +86,8 @@ export const problemDefinition = {
       language: definition.questionSchema.properties.language,
       starterCode: definition.questionSchema.properties.starterCode,
       tests: definition.questionSchema.properties.tests,
+      allowRun: definition.questionSchema.properties.allowRun,
+      testsVisible: definition.questionSchema.properties.testsVisible,
     },
     required: ["language", "tests"],
     additionalProperties: false,
@@ -89,6 +103,12 @@ export function readTests(payload: unknown): CodingTests {
   const recipe = tests as Record<string, unknown>;
   if (typeof recipe.program !== "string" || !/\S/.test(recipe.program) || !Array.isArray(recipe.args) || !recipe.args.every(arg => typeof arg === "string") || typeof recipe.code !== "string" || !/\S/.test(recipe.code)) throw new Error("Coding question test recipe is invalid.");
   return { program: recipe.program, args: recipe.args, code: recipe.code };
+}
+
+/** Learner-facing options; absent or malformed values fall back to the defaults. */
+export function readOptions(payload: unknown): { allowRun: boolean; testsVisible: boolean } {
+  const record = payload !== null && typeof payload === "object" && !Array.isArray(payload) ? payload as Record<string, unknown> : {};
+  return { allowRun: record.allowRun !== false, testsVisible: record.testsVisible === true };
 }
 
 /** Readiness is not correctness, and must never trim the actual answer. */

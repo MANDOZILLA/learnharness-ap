@@ -26,12 +26,15 @@ export async function verifyCorePlugins({ root, standalone, dataDirectory, url }
 	};
 	const initial = await request("/api/plugins");
 	assert.deepEqual(initial.plugins.filter(p => p.origin === "core").map(p => p.id).sort(), [...ids].sort());
+	// AP fork: these core plugins default to enabled on a fresh profile.
+	const defaultOn = new Set(["ap-tools", "coding-questions"]);
 	for (const id of ids) {
 		const info = initial.plugins.find(p => p.id === id);
-		assert.equal(info.enabled, false, id); assert.equal(info.status, "disabled", JSON.stringify(info));
+		assert.equal(info.enabled, defaultOn.has(id), id);
+		assert.equal(info.status, defaultOn.has(id) ? "active" : "disabled", JSON.stringify(info));
 		assert.equal(fs.existsSync(path.join(dataDirectory, "plugins", id)), false, "core code must not be installed into user data");
+		if (!defaultOn.has(id)) assert.equal(fs.existsSync(path.join(dataDirectory, "core-plugin-data", id)), false, "disabled fresh discovery creates no core records");
 	}
-	assert.equal(fs.existsSync(path.join(dataDirectory, "core-plugin-data")), false, "disabled fresh discovery creates no core records");
 	const shadow = path.join(dataDirectory, "plugins", ids[0]);
 	fs.mkdirSync(path.join(shadow, "dist"), { recursive: true });
 	fs.writeFileSync(path.join(shadow, "dist", "manifest.json"), "{invalid shadow must never substitute for core}");

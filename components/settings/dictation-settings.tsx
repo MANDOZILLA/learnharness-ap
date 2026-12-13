@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { DICTATION_ENGINES, GROQ_DICTATION_MODELS, isDictationEngineId, isGroqDictationModel, normalizeBaseUrl, type LocalSttStatus } from "@/src/core";
 import { useDictationLanguage } from "@/components/dictation-preference";
 import { useDictationActive } from "@/components/dictation-state";
-import { SettingsMenuTrigger, SettingsRow } from "./controls";
+import { SettingsMenuTrigger, SettingsRow, Toggle } from "./controls";
 import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
@@ -67,6 +67,18 @@ export function DictationEngineSetting() {
 		</SettingsRow>
 		{preference.error && <p role="alert" className="text-xs text-destructive">{preference.error}</p>}
 	</>;
+}
+
+/** AP fork: the LLM cleanup pass on composer dictation (default on). */
+export function DictationCleanupSetting() {
+	const preference = useDictationLanguage();
+	const active = useDictationActive();
+	return <SettingsRow label="Clean up with AI" dimmed={active} testid="row-dictation-cleanup">
+		<Toggle label="Clean up dictation with AI" checked={preference.section?.cleanup ?? true}
+			disabled={active || preference.saving || preference.section === undefined}
+			title="Fix punctuation, run-together words and filler with the chat's model"
+			onChange={next => { void preference.savePatch({ cleanup: next }); }} />
+	</SettingsRow>;
 }
 
 export function GroqDictationModelSetting() {

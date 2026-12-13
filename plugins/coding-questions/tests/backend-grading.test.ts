@@ -37,6 +37,7 @@ test("public registered grader executes the supplied recipe after submission, re
     registerQuestionType(value: PluginQuestionTypeDefinition) { assert.equal(typeof value.gradeAnswer, "function"); grade = value.gradeAnswer!; return () => { disposed++; }; },
     registerProblemType() { return () => { disposed++; }; },
     registerInstructions() { return () => { disposed++; }; },
+    handle() { return () => { disposed++; }; },
   } as unknown as PluginBackendContext);
   const controller = new AbortController();
   // Existing pending snapshots without a model solution must still grade.
@@ -70,5 +71,5 @@ test("public registered grader executes the supplied recipe after submission, re
   controller.abort();
   await assert.rejects(Promise.resolve().then(() => grade(context)), { name: "AbortError" });
   cleanup();
-  assert.equal(disposed, 4);
+  assert.equal(disposed, 5);
 });

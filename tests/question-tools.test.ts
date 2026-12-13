@@ -290,6 +290,10 @@ describe("tool toggles (core/pending.ts + factories)", () => {
 		// free-recall — explain in, quiz out, exactly one quizzing tool.
 		const free = createProberTools(ctx, { explain: true });
 		assert.deepEqual(Object.keys(free).sort(), ["ask_user_question", "find", "grep", "ls", "pdf", "probe_done", "read", "recall", "research"]);
+		// "Agent picks" (AP fork): mixed arms BOTH probe and recall; it wins over explain.
+		const mixed = createProberTools(ctx, { mixed: true, explain: false });
+		assert.ok(mixed.probe && mixed.recall, "mixed: probe AND recall armed");
+		assert.ok(createProberTools(ctx, { mixed: true, explain: true }).probe, "mixed wins over explain");
 		assert.ok(createProberTools(ctx, { probe_done: false }).probe_done, "probe_done always-on");
 	});
 

@@ -108,6 +108,7 @@ const operationId = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 // Common native provider subset: no punctuation, leading digit, or >64-char names.
 const nativeToolName = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
 const agentKinds: readonly PluginAgentKind[] = ["prober", "teacher", "practice"];
+const AP_DEFAULT_ON_CORE_PLUGINS: ReadonlySet<string> = new Set(["ap-tools", "coding-questions"]);
 function targets(agents: PluginAgentKind[]): Set<PluginAgentKind> {
 	if (!Array.isArray(agents) || !agents.length || !agents.every(agent => agentKinds.includes(agent))) throw new Error("Plugin contributions require explicit nonempty prober/teacher/practice targets");
 	return new Set(agents);
@@ -507,7 +508,9 @@ export function createPluginHost(deps: PluginHostDependencies) {
 			}
 			const install = state.catalog[id];
 			if (origin === "community" && candidate.info.revision && install?.revision === candidate.info.revision) candidate.info.repository = install.repository;
-			candidate.info.enabled = state.enabled[id] === true && (origin === "core" || communityEnabled);
+			// AP fork: core plugins the AP workflow depends on are on unless the user turned them off.
+			const defaultOn = origin === "core" && state.enabled[id] === undefined && AP_DEFAULT_ON_CORE_PLUGINS.has(id);
+			candidate.info.enabled = (state.enabled[id] === true || defaultOn) && (origin === "core" || communityEnabled);
 			if (origin === "community" && retiredCatalogIds.has(id)) {
 				requireCatalogRestart(candidate, "Restart required before enabling this reinstalled version");
 				candidate.info.enabled = false;

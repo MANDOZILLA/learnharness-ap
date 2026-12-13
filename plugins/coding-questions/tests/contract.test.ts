@@ -17,6 +17,7 @@ test("teacher question and practice problem register separately with role-scoped
     registerQuestionType(value) { calls.push(value); return () => { calls.push("question disposed"); }; },
     registerProblemType(value) { calls.push(value); return () => { calls.push("problem disposed"); }; },
     registerInstructions(value) { calls.push(value); return () => { calls.push("instructions disposed"); }; },
+    handle(_name: string, _handler: (input: unknown) => unknown) { return () => { calls.push("run disposed"); }; },
   } as PluginBackendContext);
   const registered = calls[0] as PluginQuestionTypeDefinition;
   assert.equal(typeof registered.gradeAnswer, "function");
@@ -35,7 +36,7 @@ test("teacher question and practice problem register separately with role-scoped
   assert.equal(definition.showThinking, true);
   assert.equal("validateAnswer" in definition, false);
   cleanup();
-  assert.deepEqual(calls.slice(4), ["instructions disposed", "instructions disposed", "problem disposed", "question disposed"]);
+  assert.deepEqual(calls.slice(4), ["instructions disposed", "instructions disposed", "problem disposed", "question disposed", "run disposed"]);
 });
 
 test("practice requires language and tests, shares the code schema and keeps the solution in host common fields", () => {

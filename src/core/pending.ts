@@ -91,7 +91,9 @@ export const TOGGLEABLE_TOOLS = ["research", "demo", "visual", "pdf"] as const;
  *  free-recall quizzing and drops the MC quiz — see quizMechanics in
  *  agent/tools.ts; owner 2026-09-27). `quiz` itself stays unwritable:
  *  mechanics-managed, never individually toggleable. */
-export const WRITABLE_TOOL_KEYS = [...TOGGLEABLE_TOOLS, "explain"] as const;
+/*  `mixed: true` (AP fork 2026-12-12) arms BOTH quizzing tools so the agent
+ *  picks multiple choice or free recall per question; it wins over `explain`. */
+export const WRITABLE_TOOL_KEYS = [...TOGGLEABLE_TOOLS, "explain", "mixed"] as const;
 
 /** The resolved settings → factory seam shape (Platform wires chat-handler
  *  to pass this through from the settings record; storage and defaults are

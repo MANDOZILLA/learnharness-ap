@@ -1,4 +1,4 @@
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { standardKeymap, history, historyKeymap, indentMore, insertNewlineAndIndent } from "@codemirror/commands";
 import { bracketMatching, indentUnit, LanguageDescription, syntaxHighlighting } from "@codemirror/language";
@@ -7,6 +7,7 @@ import { oneDarkHighlightStyle } from "@codemirror/theme-one-dark";
 import type { PluginQuestionAnswerState, PluginQuestionEditorHandle, PluginQuestionEditorProps, PluginProblemEditorHandle, PluginProblemEditorProps } from "learnharness-plugin-api";
 import { isReady, normalizeLineEndings, type CodingPayload, type CodingQuestionPayload } from "./contract.ts";
 import { supportsSyntaxDiagnostics, syntaxDiagnosticsExtension } from "./diagnostics.ts";
+import { mountWorkbench, type WorkbenchBridge } from "./workbench.ts";
 
 export function findLanguage(name: string): LanguageDescription | null {
   return LanguageDescription.matchLanguageName(languages, name.trim(), false);
@@ -19,7 +20,7 @@ function codeFromAnswer(answer: PluginQuestionAnswerState): string {
 }
 
 /** Every editor is owned by one host mount; no global editor or plugin draft store. */
-function createCodeView(container: HTMLElement, language: string, code: string, active: boolean, onChange?: (code: string) => void) {
+export function createCodeView(container: HTMLElement, language: string, code: string, active: boolean, onChange?: (code: string) => void, extraExtensions: Extension = [], ariaLabel?: string) {
   const document = container.ownerDocument;
   const frame = document.createElement("div");
   frame.className = "lh-coding-question";
@@ -50,7 +51,8 @@ function createCodeView(container: HTMLElement, language: string, code: string, 
         EditorState.tabSize.of(4),
         indentUnit.of("    "),
         syntaxHighlighting(oneDarkHighlightStyle),
-        EditorView.contentAttributes.of({ "aria-label": onChange ? "Code answer" : "Submitted code" }),
+        EditorView.contentAttributes.of({ "aria-label": ariaLabel ?? (onChange ? "Code answer" : "Submitted code") }),
+        extraExtensions,
         editable.of([EditorState.readOnly.of(!active), EditorView.editable.of(active)]),
         languageSupport.of([]),
         keymap.of([...standardKeymap, ...historyKeymap].filter(binding => ![binding.key, binding.mac, binding.win, binding.linux].some(key => key !== undefined && reservedKeys.has(key)))),
@@ -81,6 +83,7 @@ function createCodeView(container: HTMLElement, language: string, code: string, 
 
   return {
     view,
+    frame,
     update(code: string, nextActive: boolean) {
       if (disposed) return;
       const nextCode = normalizeLineEndings(code);
@@ -106,24 +109,31 @@ function createCodeView(container: HTMLElement, language: string, code: string, 
 }
 
 type CodeEditorProps = Pick<PluginQuestionEditorProps, "answer" | "active" | "signal" | "onChange"> & {
-  readonly input: { payload: Pick<CodingPayload, "language" | "starterCode"> };
+  readonly input: { payload: CodingPayload };
+  /** questionId or problemId: keys ungraded Run counts. */
+  readonly id: string;
 };
 
-function mountCodeEditor(container: HTMLElement, props: CodeEditorProps): PluginQuestionEditorHandle {
+function mountCodeEditor(container: HTMLElement, props: CodeEditorProps, bridge?: WorkbenchBridge): PluginQuestionEditorHandle {
   let disposed = false;
   let active = props.active;
   const initialCode = props.answer.status === "empty" ? normalizeLineEndings(props.input.payload.starterCode ?? "") : codeFromAnswer(props.answer);
   const publish = (code: string) => {
     if (!disposed && !props.signal.aborted) props.onChange({ status: isReady(code) ? "ready" : "unready", value: code });
   };
-  const editor = createCodeView(container, props.input.payload.language, initialCode, active, code => {
-    if (active) publish(code);
+  const workbench = mountWorkbench(container, {
+    id: props.id, payload: props.input.payload, signal: props.signal, bridge,
+    isActive: () => active && !disposed,
   });
+  const editor = createCodeView(workbench.codeHost, props.input.payload.language, initialCode, active, code => {
+    if (active) publish(code);
+  }, workbench.editorExtensions);
+  workbench.attach(editor.view);
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     props.signal.removeEventListener("abort", dispose);
-    editor.dispose();
+    try { editor.dispose(); } finally { workbench.dispose(); }
   };
   if (props.signal.aborted) dispose();
   else {
@@ -135,6 +145,7 @@ function mountCodeEditor(container: HTMLElement, props: CodeEditorProps): Plugin
       if (disposed) return;
       active = next.active;
       editor.update(codeFromAnswer(next.answer), active);
+      workbench.refresh();
     },
     focus() { if (!disposed && active) editor.view.focus(); },
     handleKeyDown(key) {
@@ -147,16 +158,20 @@ function mountCodeEditor(container: HTMLElement, props: CodeEditorProps): Plugin
   };
 }
 
-export function mountAnswerEditor(container: HTMLElement, props: PluginQuestionEditorProps<CodingQuestionPayload>): PluginQuestionEditorHandle {
-  return mountCodeEditor(container, props);
+export function mountAnswerEditor(container: HTMLElement, props: PluginQuestionEditorProps<CodingQuestionPayload>, bridge?: WorkbenchBridge): PluginQuestionEditorHandle {
+  return mountCodeEditor(container, { ...pickEditorProps(props), id: props.questionId, input: props.input }, bridge);
+}
+
+function pickEditorProps(props: Pick<PluginQuestionEditorProps, "answer" | "active" | "signal" | "onChange">) {
+  return { answer: props.answer, active: props.active, signal: props.signal, onChange: props.onChange };
 }
 
 /** Adapt only the public controlled-state vocabulary; no fabricated question identity. */
-export function mountSubmissionEditor(container: HTMLElement, props: PluginProblemEditorProps<CodingPayload>): PluginProblemEditorHandle {
+export function mountSubmissionEditor(container: HTMLElement, props: PluginProblemEditorProps<CodingPayload>, bridge?: WorkbenchBridge): PluginProblemEditorHandle {
   const handle = mountCodeEditor(container, {
-    input: props.input, signal: props.signal, active: props.active,
+    input: props.input, signal: props.signal, active: props.active, id: props.problemId,
     answer: props.submission, onChange: props.onChange,
-  });
+  }, bridge);
   return {
     ...handle,
     update(next) { handle.update({ answer: next.submission, active: next.active }); },

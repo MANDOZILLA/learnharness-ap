@@ -130,6 +130,10 @@ if (process.argv.includes("--browser-service")) {
 	if (process.env.LH_DEV_URL) {
 		app.setPath("userData", `${app.getPath("userData")}-dev`);
 	}
+	// AP fork: a throwaway test profile beside the real app (own data, own lock).
+	if (process.env.LH_USER_DATA_DIR) {
+		app.setPath("userData", path.resolve(process.env.LH_USER_DATA_DIR));
+	}
 
 	// The whole normal boot — lock included — lives in this else: a helper is
 	// a SECOND instance of this very binary on purpose (the running app owns
@@ -538,6 +542,12 @@ function installUpdateNow() {
 }
 
 function setupAutoUpdater() {
+	// AP fork: never auto-update — an upstream release would overwrite the local patches.
+	if (true) {
+		log("auto-update: disabled in the AP fork build");
+		reportUpdateStatus("disabled");
+		return;
+	}
 	if (!app.isPackaged) {
 		log("auto-update: dev build — updater disabled");
 		reportUpdateStatus("disabled");

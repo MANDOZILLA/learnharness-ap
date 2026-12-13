@@ -14,6 +14,8 @@ export type CodingTestResult = {
   stdoutTruncated: boolean;
   stderrTruncated: boolean;
   message?: string;
+  /** Times the learner pressed Run (ungraded test runs) before this submission. */
+  runsBeforeSubmit?: number;
 };
 
 /** Defensive reading of saved plugin data; never coerce or infer a missing result. */
@@ -26,5 +28,6 @@ export function readTestResult(value: unknown): CodingTestResult | null {
   if (result.status === "failed" && (result.exitCode === null || result.exitCode === 0)) return null;
   if (typeof result.stdout !== "string" || typeof result.stderr !== "string" || typeof result.stdoutTruncated !== "boolean" || typeof result.stderrTruncated !== "boolean") return null;
   if (result.message !== undefined && typeof result.message !== "string") return null;
+  if (result.runsBeforeSubmit !== undefined && (typeof result.runsBeforeSubmit !== "number" || !Number.isSafeInteger(result.runsBeforeSubmit) || result.runsBeforeSubmit < 0)) return null;
   return result as CodingTestResult;
 }

@@ -16,10 +16,11 @@ function mountRecordedTests(container: HTMLElement, ctx: PluginFrontendContext, 
 }
 
 export function activate(ctx: PluginFrontendContext): () => void {
+  const bridge = { call: <T,>(operation: string, input?: unknown) => ctx.call<T>(operation, input) };
   const unregisterQuestion = ctx.registerQuestionRenderer({
     id: QUESTION_TYPE_ID,
     supportedContractVersions: [1],
-    mountAnswerEditor,
+    mountAnswerEditor: (container, props) => mountAnswerEditor(container, props, bridge),
     mountAnswered(container, props) {
       if (props.signal.aborted) return;
       let questionCleanup: (() => void) | undefined;
@@ -45,7 +46,7 @@ export function activate(ctx: PluginFrontendContext): () => void {
   const unregisterProblem = ctx.registerProblemRenderer({
     id: PROBLEM_TYPE_ID,
     supportedContractVersions: [1],
-    mountSubmissionEditor,
+    mountSubmissionEditor: (container, props) => mountSubmissionEditor(container, props, bridge),
     mountSubmitted(container, props) {
       if (props.signal.aborted) return;
       let codeCleanup: (() => void) | undefined;

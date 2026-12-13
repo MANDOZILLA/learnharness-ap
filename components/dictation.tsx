@@ -125,12 +125,32 @@ export type Dictation = {
 	finish: () => Promise<void>;
 	cancel: () => void;
 	clearError: () => void;
+	/** AP fork: the LLM cleanup pass is running on the final transcript. */
+	cleaning?: boolean;
 };
 
-export function useDictation({ append, destination = "primary", disabled = false }: {
+/** AP fork: the Wispr-style cleanup pass. Fails open: any failure keeps the raw text. */
+export async function cleanDictatedText(text: string, chatId: string | undefined, request: typeof fetch = fetch): Promise<string> {
+	try {
+		const res = await request("/api/dictation/cleanup", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ text, ...(chatId ? { chatId } : {}) }),
+		});
+		if (!res.ok) return text;
+		const body = await res.json() as { text?: unknown };
+		return typeof body.text === "string" && body.text.trim() ? body.text : text;
+	} catch {
+		return text;
+	}
+}
+
+export function useDictation({ append, destination = "primary", disabled = false, chatId }: {
 	append: (text: string) => void;
 	destination?: "primary" | "explicit";
 	disabled?: boolean;
+	/** AP fork: the chat whose model runs the cleanup pass (absent: the default model). */
+	chatId?: string;
 }): Dictation {
 	const primary = destination === "primary";
 	const owner = useRef(Symbol("dictation")).current;
@@ -143,6 +163,9 @@ export function useDictation({ append, destination = "primary", disabled = false
 	const disabledRef = useRef(disabled);
 	disabledRef.current = disabled;
 	const [error, setError] = useState<string | null>(null);
+	const [cleaning, setCleaning] = useState(false);
+	const chatIdRef = useRef(chatId);
+	chatIdRef.current = chatId;
 	const [setupRow, setSetupRow] = useState<string | null>(null);
 	const levelRef = useRef(0);
 	const appendRef = useRef(append);
@@ -264,8 +287,16 @@ export function useDictation({ append, destination = "primary", disabled = false
 			}, controller.signal);
 			if (gen !== genRef.current) { session.cancel(); return; }
 			sessionRef.current = session;
-			void session.result.then(text => {
-				if (gen === genRef.current) cleanup(text);
+			// Composer dictation only: plugin ("explicit") inputs keep the exact words.
+			const polish = config.cleanup && primary;
+			void session.result.then(async text => {
+				if (gen !== genRef.current) return;
+				if (polish && text.trim()) {
+					setCleaning(true);
+					try { text = await cleanDictatedText(text, chatIdRef.current); } finally { setCleaning(false); }
+					if (gen !== genRef.current) return;
+				}
+				cleanup(text);
 			}, error => {
 				if (gen === genRef.current) cleanup(error instanceof DictationTransportError ? error.transcript : "", { error });
 			});
@@ -326,12 +357,12 @@ export function useDictation({ append, destination = "primary", disabled = false
 	const toggle = useCallback(() => toggleFor(), [toggleFor]);
 	useEffect(() => () => cleanup("", undefined, false), [cleanup]);
 	useEffect(() => registerController(owner, { primary, toggle, cancel }), [owner, primary, toggle, cancel]);
-	return { phase, destinationId, toggleFor, finishFor, error, setupRow, levelRef, active: phase !== "idle", toggle, stop, finish, cancel, clearError: () => { setError(null); setSetupRow(null); } };
+	return { phase, destinationId, toggleFor, finishFor, error, setupRow, levelRef, active: phase !== "idle", cleaning, toggle, stop, finish, cancel, clearError: () => { setError(null); setSetupRow(null); } };
 }
 
 /** The meter is the only live recording feedback. */
 export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
-	const { phase, error, levelRef, toggle, active, clearError, blocked, setupRow } = dictation;
+	const { phase, error, levelRef, toggle, active, clearError, blocked, setupRow, cleaning } = dictation;
 	const { open: openSettings } = useSettingsDialog();
 	const row = setupRow ?? (error === DICTATION_KEYLESS ? "dictation" : null);
 	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS).fill(0));
@@ -366,7 +397,7 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 		<Hint label="Stop dictation (Esc)" side="top">
 			<button type="button" onClick={toggle} disabled={phase === "stopping"} aria-label="Stop dictation" data-testid="dictation-toggle"
 				className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20">
-				{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}Stop
+				{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}{cleaning ? "Cleaning up…" : "Stop"}
 			</button>
 		</Hint>
 		<span className="size-1.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />

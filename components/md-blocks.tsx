@@ -43,6 +43,23 @@ import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { chartSize, useChartFont, useSessionMermaid } from "@/components/session-overlay";
 import { Hint } from "@/components/ui/hint";
 import { BUILTIN_MERMAID_LANGUAGE, PluginCodeBlock } from "@/components/plugin-renderers";
+import { SvgImage } from "@/components/artifacts/svg-image";
+
+/** True when a ```svg fence holds a complete standalone SVG document.
+ *  xml/html fences stay code so SVG-as-source teaching snippets aren't hijacked. */
+export function isSvgFence(language: string, source: string): boolean {
+	if (language.toLowerCase() !== "svg") return false;
+	const body = source.trim().replace(/^<\?xml[^>]*>\s*/i, "");
+	return /^<svg[\s>]/i.test(body) && /<\/svg>\s*$/i.test(body);
+}
+
+function SvgInline({ svg }: { svg: string }) {
+	return (
+		<figure className="my-3 flex justify-center overflow-x-auto rounded-md border border-(--lh-border,rgba(0,0,0,0.1)) bg-white p-3" data-testid="md-svg">
+			<SvgImage svg={svg} className="h-auto max-w-full" />
+		</figure>
+	);
+}
 
 /** Local rendering profile for host-mounted, display-only Markdown. Ordinary
  * transcript rendering (including SSR/static Streamdown) stays interactive. */
@@ -241,6 +258,10 @@ export function MarkdownCode(props: ComponentProps<"code"> & ExtraProps & { pass
 	// Remote documents use the same code presentation but never dispatch
 	// charts or third-party fence renderers.
 	if (language === BUILTIN_MERMAID_LANGUAGE && !passive) return <MermaidInline chart={source} />;
+	// ```svg fences (or xml/html fences whose body is an <svg>) render as a real
+	// image once the fence has finished streaming. The <img> data-URI boundary
+	// keeps scripts and styles inside the SVG inert.
+	if (!passive && !incomplete && isSvgFence(language, source)) return <SvgInline svg={source} />;
 
 	const startMatch = /startLine=(\d+)/.exec(meta);
 	const startLine = startMatch ? Number.parseInt(startMatch[1]!, 10) : undefined;

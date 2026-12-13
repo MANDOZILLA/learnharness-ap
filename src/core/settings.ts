@@ -353,6 +353,8 @@ export interface DictationSettings {
 	customBaseUrl?: string;
 	customModel?: string;
 	groqModel?: GroqDictationModel;
+	/** AP fork: an LLM cleanup pass on composer dictation (default on). */
+	cleanup?: boolean;
 }
 
 export function sanitizeDictationSettings(raw: Record<string, unknown>): DictationSettings {
@@ -362,6 +364,7 @@ export function sanitizeDictationSettings(raw: Record<string, unknown>): Dictati
 	if (typeof raw.customBaseUrl === "string" && raw.customBaseUrl.length <= 2048) result.customBaseUrl = normalizeBaseUrl(raw.customBaseUrl);
 	if (typeof raw.customModel === "string" && raw.customModel.length <= 256) result.customModel = raw.customModel.trim();
 	if (isGroqDictationModel(raw.groqModel)) result.groqModel = raw.groqModel;
+	if (typeof raw.cleanup === "boolean") result.cleanup = raw.cleanup;
 	return result;
 }
 
@@ -604,7 +607,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 	version: CURRENT_SETTINGS_VERSION,
 	agent: { workerRequestConcurrency: 8 },
 	general: { autoUpdate: true },
-	dictation: { engine: "deepgram", language: "en", customBaseUrl: "", customModel: "", groqModel: "whisper-large-v3-turbo" },
+	dictation: { engine: "deepgram", language: "en", customBaseUrl: "", customModel: "", groqModel: "whisper-large-v3-turbo", cleanup: true },
 	appearance: {
 		theme: "default",
 		background: null, // null = the active theme's background

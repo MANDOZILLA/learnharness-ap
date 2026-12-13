@@ -1325,6 +1325,8 @@ it("explain tool call persists as a pending part; the free-text answer reveals t
 		{ explain: true },
 	);
 	assert.ok(tools.explain && !tools.quiz, "explain armed, quiz dropped — one quizzing tool");
+	const mixedTools = createTeacherTools({ chatId: chat.id, chatStore, jobStore, spawn: () => {} }, { mixed: true });
+	assert.ok(mixedTools.quiz && mixedTools.explain, "mixed (Agent picks): quiz AND explain armed");
 
 	const factory: Parameters<typeof handleChatRequest>[1] = (opts) =>
 		createTeacherAgent(undefined, { engine, messages: opts.messages, tools });

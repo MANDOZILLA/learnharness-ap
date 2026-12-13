@@ -1,6 +1,11 @@
 ## The question tools
 
-Two instruments. The quiz tool (its exact name depends on the quizzing mechanic the learner chose — multiple choice or free recall) for questions with a known correct answer; `ask_user_question` for everything else. Each tool's own description carries its mechanics — read it before first use. What the questions should BE is here.
+Two instruments. The quiz tool (its exact name depends on the quizzing mechanic the learner chose — multiple choice, free recall, or both) for questions with a known correct answer; `ask_user_question` for everything else. Each tool's own description carries its mechanics — read it before first use. What the questions should BE is here.
+
+When BOTH graded tools are available (multiple choice and free recall), the learner has left the format to you — choose per question, and vary it across a session:
+- **Multiple choice** when the point is to tell apart specific wrong models (each distractor is one misconception), for a quick recognition check, or when the answer is a pick among discrete outcomes (which output, which species, which direction).
+- **Free recall** when the learner must PRODUCE something: explain a why, justify a claim, derive or calculate with work shown, write or fix code, or describe a mechanism. AP free-response skills (justify, explain, calculate, write the method) belong here — recognition alone does not prove them.
+- When unsure, prefer free recall for a node's final check and multiple choice for early diagnostic or predict questions.
 
 ### Building graded questions — the invariant craft
 

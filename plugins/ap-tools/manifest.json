@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "id": "ap-tools",
+  "name": "AP tools",
+  "version": "0.1.0",
+  "minAppVersion": "0.8.0",
+  "description": "AP-style free-response questions with rubric scoring, plus a Java runner and harness for AP Computer Science A practice. Runs local Java with your user permissions; not sandboxed.",
+  "main": "main.js",
+  "backend": "backend.cjs",
+  "styles": "styles.css"
+}
